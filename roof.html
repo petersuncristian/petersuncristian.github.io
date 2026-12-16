@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rooftop Duel — Momentum Ragdoll Arena</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --panel-bg: rgba(15, 23, 42, 0.92);
+      --panel-border: rgba(148, 163, 184, 0.25);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --danger: #f43f5e;
+      --success: #22c55e;
+      --focus-ring: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 20%, #1e293b 0%, #090d16 100%);
+    }
+
+    canvas#game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Top HUD & Menu Trigger */
+    #top-bar {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .btn {
+      appearance: none;
+      border: 2px solid transparent;
+      border-radius: 10px;
+      padding: 9px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      color: var(--text-main);
+      background: rgba(30, 41, 59, 0.9);
+      border-color: rgba(148, 163, 184, 0.3);
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: rgba(248, 250, 252, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #061322;
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      color: #ffffff;
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fecdd3;
+    }
+
+    .btn-danger:hover {
+      background: rgba(244, 63, 94, 0.35);
+    }
+
+    .score-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--panel-border);
+      font-weight: 800;
+      font-size: 1.05rem;
+      backdrop-filter: blur(8px);
+    }
+
+    .score-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.5);
+    }
+
+    /* Overlay Screens */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px);
+      z-index: 30;
+    }
+
+    .overlay.active {
+      display: flex;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 720px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    h1.game-title {
+      font-size: clamp(2rem, 4.5vw, 3rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      background: linear-gradient(90deg, #38bdf8, #a855f7, #fb7185);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      margin-top: 6px;
+      font-size: 0.98rem;
+    }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    .menu-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      text-align: left;
+    }
+
+    .menu-btn .label {
+      font-size: 1.1rem;
+      font-weight: 800;
+    }
+
+    .menu-btn .desc {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .btn-primary .desc {
+      color: rgba(6, 19, 34, 0.8);
+    }
+
+    .footer-hint {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--panel-border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    kbd {
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: var(--text-main);
+    }
+
+    /* Controls Reference */
+    .controls-cols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+
+    .control-box {
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .control-box h3 {
+      margin-bottom: 10px;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      font-size: 0.92rem;
+    }
+
+    .control-row:last-child {
+      border-bottom: none;
+    }
+
+    /* Settings Form */
+    .settings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .setting-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid var(--panel-border);
+    }
+
+    .setting-label {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .setting-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    select, .toggle-btn, .key-btn {
+      background: #0f172a;
+      color: var(--text-main);
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    select:focus-visible, .toggle-btn:focus-visible, .key-btn:focus-visible {
+      outline: 3px solid var(--focus-ring);
+    }
+
+    .toggle-btn.on {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: var(--success);
+      color: #bbf7d0;
+    }
+
+    .swatch-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    .swatch.selected {
+      border-color: #ffffff;
+      transform: scale(1.15);
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    .keybinds-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .keybind-card {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .keybind-card h4 {
+      margin-bottom: 8px;
+      font-size: 0.95rem;
+    }
+
+    .keybind-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 6px 0;
+      font-size: 0.88rem;
+    }
+
+    .key-btn.listening {
+      background: #facc15;
+      color: #0f172a;
+      border-color: #facc15;
+    }
+
+    /* Round / Match Banner */
+    #banner-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 25;
+    }
+
+    #banner-overlay.active {
+      display: flex;
+    }
+
+    .banner-box {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.94);
+      border: 2px solid var(--accent);
+      border-radius: 18px;
+      padding: 24px 36px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      max-width: 90vw;
+    }
+
+    .banner-title {
+      font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .banner-sub {
+      color: var(--text-muted);
+      font-size: 1rem;
+      margin-bottom: 18px;
+    }
+
+    .banner-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* Touch / On-screen helper bar for mobile/narrow viewports */
+    #touch-controls {
+      display: none;
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 18;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      #touch-controls {
+        display: flex;
+      }
+    }
+
+    .touch-cluster {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      background: rgba(30, 41, 59, 0.78);
+      border: 2px solid rgba(148, 163, 184, 0.4);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- Top Bar -->
+  <header id="top-bar" aria-label="Game Header">
+    <div class="hud-group">
+      <button id="btn-home-top" class="btn" type="button" title="Home Menu (Esc / H)">
+        &#9776; Home
+      </button>
+      <button id="btn-settings-top" class="btn" type="button" title="Settings">
+        &#9881; Settings
+      </button>
+    </div>
+
+    <div id="hud-scores" class="score-pill" aria-live="polite">
+      <span class="score-tag">
+        <span id="hud-p1-dot" class="color-dot"></span>
+        <span id="hud-p1-name">P1</span>: <span id="hud-p1-score">0</span>
+      </span>
+      <span style="color: var(--text-muted)">|</span>
+      <span class="score-tag">
+        <span id="hud-p2-dot" class="color-dot"></span>
+        <span id="hud-p2-name">P2</span>: <span id="hud-p2-score">0</span>
+      </span>
+      <span id="hud-target" style="color: var(--text-muted); font-size: 0.85rem;">(First to 5)</span>
+    </div>
+
+    <div class="hud-group">
+      <button id="btn-controls-top" class="btn" type="button" title="View Controls">
+        Controls
+      </button>
+    </div>
+  </header>
+
+  <!-- Touch Controls (shown on touch devices) -->
+  <div id="touch-controls">
+    <div class="touch-cluster">
+      <button class="touch-btn" id="touch-left" type="button">L</button>
+      <button class="touch-btn" id="touch-right" type="button">R</button>
+    </div>
+    <div class="touch-cluster">
+      <button class="touch-btn" id="touch-jump" type="button">HOP</button>
+      <button class="touch-btn" id="touch-fire" type="button">FIRE</button>
+    </div>
+  </div>
+
+  <!-- Round / Match Banner -->
+  <div id="banner-overlay" role="dialog" aria-live="assertive">
+    <div class="banner-box">
+      <div id="banner-title" class="banner-title">Round Over</div>
+      <div id="banner-sub" class="banner-sub">Score: 1 - 0</div>
+      <div id="banner-actions" class="banner-actions">
+        <button id="btn-next-round" class="btn btn-primary" type="button">Next Round</button>
+        <button id="btn-rematch" class="btn btn-primary" type="button" style="display:none;">Rematch</button>
+        <button id="btn-banner-home" class="btn" type="button">Home Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Home Menu (#home-menu) -->
+  <section id="home-menu" class="overlay active" role="dialog" aria-modal="true" aria-labelledby="home-title">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h1 id="home-title" class="game-title">ROOFTOP DUEL</h1>
+          <p class="subtitle">Momentum ragdoll arena — hop rooftops, time recoil, and knock rivals into the abyss.</p>
+        </div>
+      </div>
+
+      <div class="menu-grid">
+        <button id="btn-start-1p" class="btn btn-primary menu-btn" type="button">
+          <span class="label">1 Player (vs. Bot)</span>
+          <span class="desc">Duel an AI rival across multi-level rooftops</span>
+        </button>
+
+        <button id="btn-start-2p" class="btn menu-btn" type="button">
+          <span class="label">2 Players (Local)</span>
+          <span class="desc">Shared keyboard face-off on one screen</span>
+        </button>
+
+        <button id="btn-open-settings" class="btn menu-btn" type="button">
+          <span class="label">Settings</span>
+          <span class="desc">Bot difficulty, score target, audio, colors &amp; keys</span>
+        </button>
+
+        <button id="btn-open-controls" class="btn menu-btn" type="button">
+          <span class="label">Controls</span>
+          <span class="desc">View default keys, aiming &amp; ammo mechanics</span>
+        </button>
+      </div>
+
+      <div class="footer-hint">
+        <span>Use <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>Tab</kbd> + <kbd>Enter</kbd> to navigate</span>
+        <span>Press <kbd>Esc</kbd> or <kbd>H</kbd> anytime to return here</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Settings Menu (#settings-menu) -->
+  <section id="settings-menu" class="overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="card">
+      <div class="card-header">
+        <h2 id="settings-title">Settings</h2>
+        <div class="hud-group">
+          <button id="btn-reset-settings" class="btn btn-danger" type="button">Reset Defaults</button>
+          <button id="btn-close-settings" class="btn" type="button">Back</button>
+        </div>
+      </div>
+
+      <div class="settings-list">
+        <div class="setting-item">
+          <div>
+            <div class="setting-label">Bot Difficulty</div>
+            <div class="setting-sub">Scales AI reaction speed, platform awareness, and aim spread</div>
+          </div>
+          <select id="set-bot-diff" aria-label="Bot Difficulty">
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+
+        <div class="setting-item">
+          <div>
+            <div class="setting-label">Points to Win</div>
+            <div class="setting-sub">First player to reach this score wins the match</div>
+          </div>
+          <select id="set-points-win" aria-label="Points to Win">
+            <option value="3">3 Points</option>
+            <option value="5">5 Points</option>
+            <option value="7">7 Points</option>
+            <option value="10">10 Points</option>
+          </select>
+        </div>
+
+        <div class="setting-item">
+          <div>
+            <div class="setting-label">Sound Effects</div>
+            <div class="setting-sub">Synthesized Web Audio jumps, shots, hits, and round chimes</div>
+          </div>
+          <button id="set-sound-btn" class="toggle-btn on" type="button" aria-pressed="true">ON</button>
+        </div>
+
+        <div class="setting-item">
+          <div>
+            <div class="setting-label">Screen Shake</div>
+            <div class="setting-sub">Camera impulse on gun recoil, impacts, and knockouts</div>
+          </div>
+          <button id="set-shake-btn" class="toggle-btn on" type="button" aria-pressed="true">ON</button>
+        </div>
+
+        <div class="setting-item">
+          <div>
+            <div class="setting-label">Player 1 Color</div>
+            <div class="setting-sub">Choose Player 1's character &amp; indicator color</div>
+          </div>
+          <div id="p1-swatches" class="swatch-row" role="group" aria-label="Player 1 Color"></div>
+        </div>
+
+        <div class="setting-item">
+          <div>
+            <div class="setting-label">Player 2 Color</div>
+            <div class="setting-sub">Choose Player 2 / Bot color</div>
+          </div>
+          <div id="p2-swatches" class="swatch-row" role="group" aria-label="Player 2 Color"></div>
+        </div>
+
+        <div class="setting-item" style="display: block;">
+          <div style="margin-bottom: 8px;">
+            <div class="setting-label">Keybind Customization</div>
+            <div class="setting-sub">Click a key button, then press any new key (Esc cancels)</div>
+          </div>
+          <div class="keybinds-grid" id="keybinds-container"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Controls Modal -->
+  <section id="controls-menu" class="overlay" role="dialog" aria-modal="true" aria-labelledby="controls-title">
+    <div class="card">
+      <div class="card-header">
+        <h2 id="controls-title">Controls &amp; Mechanics</h2>
+        <button id="btn-close-controls" class="btn" type="button">Back</button>
+      </div>
+
+      <div class="controls-cols">
+        <div class="control-box">
+          <h3><span id="ctrl-p1-dot" class="color-dot"></span> Player 1</h3>
+          <div class="control-row"><span>Move Left / Right</span><span id="ctrl-p1-move"></span></div>
+          <div class="control-row"><span>Hop / Jump</span><span id="ctrl-p1-jump"></span></div>
+          <div class="control-row"><span>Aim Up / Down</span><span id="ctrl-p1-aim"></span></div>
+          <div class="control-row"><span>Fire Weapon</span><span id="ctrl-p1-fire"></span></div>
+        </div>
+
+        <div class="control-box">
+          <h3><span id="ctrl-p2-dot" class="color-dot"></span> Player 2 (Local)</h3>
+          <div class="control-row"><span>Move Left / Right</span><span id="ctrl-p2-move"></span></div>
+          <div class="control-row"><span>Hop / Jump</span><span id="ctrl-p2-jump"></span></div>
+          <div class="control-row"><span>Aim Up / Down</span><span id="ctrl-p2-aim"></span></div>
+          <div class="control-row"><span>Fire Weapon</span><span id="ctrl-p2-fire"></span></div>
+        </div>
+      </div>
+
+      <div class="control-box" style="margin-top: 14px;">
+        <h3>Rooftop Survival Tips</h3>
+        <div class="control-row"><span>Knockout Rule</span><span>Falling below the skyline or into hazards scores a point for the opponent</span></div>
+        <div class="control-row"><span>Recoil &amp; Momentum</span><span>Shooting pushes both your target and yourself—use recoil to recover from ledges!</span></div>
+        <div class="control-row"><span>Ammo &amp; Reload</span><span>6 shots per clip; automatically reloads when empty or after a brief pause</span></div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =========================================================================
+      // 1. SETTINGS & PERSISTENCE
+      // =========================================================================
+      const STORAGE_KEY = "rooftop_duel_settings_v1";
+      const COLOR_PRESETS = [
+        { name: "Sky Cyan", value: "#38bdf8" },
+        { name: "Coral Red", value: "#fb7185" },
+        { name: "Solar Gold", value: "#facc15" },
+        { name: "Emerald", value: "#34d399" },
+        { name: "Violet", value: "#a78bfa" },
+        { name: "Tangerine", value: "#fb923c" }
+      ];
+
+      const DEFAULT_SETTINGS = {
+        botDifficulty: "medium", // easy | medium | hard
+        pointsToWin: 5,
+        soundEnabled: true,
+        screenShake: true,
+        p1Color: "#38bdf8",
+        p2Color: "#fb7185",
+        keys: {
+          p1Left: "KeyA",
+          p1Right: "KeyD",
+          p1Jump: "KeyW",
+          p1AimUp: "KeyQ",
+          p1AimDown: "KeyE",
+          p1Fire: "Space",
+          p2Left: "ArrowLeft",
+          p2Right: "ArrowRight",
+          p2Jump: "ArrowUp",
+          p2AimUp: "BracketLeft",
+          p2AimDown: "BracketRight",
+          p2Fire: "Enter"
+        }
+      };
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(DEFAULT_SETTINGS
